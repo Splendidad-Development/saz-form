@@ -95,7 +95,7 @@ defineProps<{
                     }"
                     :aria-disabled="totalRegistrations === 0"
                 >
-                    Download CSV
+                    Download Excel
                 </a>
             </div>
 

@@ -5,13 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Middleware\EnsureExportIsUnlocked;
 use App\Http\Requests\UnlockExportRequest;
 use App\Models\HcpRegistration;
+use App\Support\XlsxWriter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class RegistrationExportController extends Controller
 {
@@ -75,65 +76,51 @@ class RegistrationExportController extends Controller
     }
 
     /**
-     * Download every registration as a CSV file.
+     * Download every registration as an Excel (.xlsx) file.
      */
-    public function download(): StreamedResponse
+    public function download(XlsxWriter $xlsxWriter): BinaryFileResponse
     {
-        $fileName = 'hcp-registrations-'.now()->format('Y-m-d-His').'.csv';
+        $path = tempnam(sys_get_temp_dir(), 'hcp-registrations-');
 
-        return response()->streamDownload(function (): void {
-            $handle = fopen('php://output', 'w');
-
-            if ($handle === false) {
-                throw new RuntimeException('Unable to open the export output stream.');
-            }
-
-            fwrite($handle, "\xEF\xBB\xBF");
-
-            fputcsv($handle, [
-                'ID',
-                'First name',
-                'Last name',
-                'Hospital',
-                'SCFHS number',
-                'Phone number',
-                'Email address',
-                'Confirmed HCP at',
-                'Registered at',
-            ], escape: '');
-
-            HcpRegistration::query()
-                ->orderBy('id')
-                ->lazyById(500)
-                ->each(function (HcpRegistration $registration) use ($handle): void {
-                    fputcsv($handle, [
-                        $registration->id,
-                        self::sanitizeCell($registration->first_name),
-                        self::sanitizeCell($registration->last_name),
-                        self::sanitizeCell($registration->hospital),
-                        self::sanitizeCell($registration->scfhs_number),
-                        $registration->phone_number,
-                        self::sanitizeCell($registration->email),
-                        $registration->confirmed_at->format('Y-m-d H:i:s'),
-                        $registration->created_at?->format('Y-m-d H:i:s'),
-                    ], escape: '');
-                });
-
-            fclose($handle);
-        }, $fileName, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
-    }
-
-    /**
-     * Prevent spreadsheet formula injection by prefixing risky free-text values.
-     */
-    private static function sanitizeCell(string $value): string
-    {
-        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
-            return "'".$value;
+        if ($path === false) {
+            throw new RuntimeException('Unable to create a temporary export file.');
         }
 
-        return $value;
+        $xlsxWriter->write(
+            $path,
+            'HCP registrations',
+            [
+                ['label' => 'ID', 'width' => 8],
+                ['label' => 'First name', 'width' => 18],
+                ['label' => 'Last name', 'width' => 18],
+                ['label' => 'Hospital', 'width' => 36],
+                ['label' => 'SCFHS number', 'width' => 18],
+                ['label' => 'Phone number', 'width' => 20],
+                ['label' => 'Email address', 'width' => 32],
+                ['label' => 'Confirmed HCP at', 'width' => 20],
+                ['label' => 'Registered at', 'width' => 20],
+            ],
+            HcpRegistration::query()
+                ->lazyById(500)
+                ->map(fn (HcpRegistration $registration): array => [
+                    $registration->id,
+                    $registration->first_name,
+                    $registration->last_name,
+                    $registration->hospital,
+                    $registration->scfhs_number,
+                    $registration->phone_number,
+                    $registration->email,
+                    $registration->confirmed_at->format('Y-m-d H:i:s'),
+                    $registration->created_at?->format('Y-m-d H:i:s'),
+                ]),
+        );
+
+        return response()
+            ->download(
+                $path,
+                'hcp-registrations-'.now()->format('Y-m-d-His').'.xlsx',
+                ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+            )
+            ->deleteFileAfterSend();
     }
 }
