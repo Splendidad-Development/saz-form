@@ -9,6 +9,7 @@ withDefaults(
         placeholder?: string;
         type?: string;
         autocomplete?: string;
+        autocapitalize?: string;
         inputmode?:
             | 'text'
             | 'email'
@@ -19,7 +20,7 @@ withDefaults(
             | 'url'
             | 'none';
         maxlength?: number;
-        error?: string;
+        error?: string | null;
         required?: boolean;
     }>(),
     {
@@ -27,6 +28,24 @@ withDefaults(
         required: true,
     },
 );
+
+const model = defineModel<string>();
+
+const emit = defineEmits<{
+    blur: [];
+}>();
+
+function handleInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    model.value = input.value;
+
+    // Keep the DOM in sync when the parent sanitises the value it receives.
+    queueMicrotask(() => {
+        if (model.value !== undefined && input.value !== model.value) {
+            input.value = model.value;
+        }
+    });
+}
 </script>
 
 <template>
@@ -41,8 +60,10 @@ withDefaults(
             :id="id"
             :name="name"
             :type="type"
+            :value="model"
             :placeholder="placeholder"
             :autocomplete="autocomplete"
+            :autocapitalize="autocapitalize"
             :inputmode="inputmode"
             :maxlength="maxlength"
             :required="required"
@@ -55,6 +76,8 @@ withDefaults(
                         'border-[#e5484d] focus:border-[#e5484d] focus:ring-[#e5484d]/15',
                 )
             "
+            @input="handleInput"
+            @blur="emit('blur')"
         />
         <p
             v-if="error"
