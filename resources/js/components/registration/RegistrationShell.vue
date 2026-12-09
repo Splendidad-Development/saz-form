@@ -40,10 +40,13 @@ withDefaults(
         <img
             src="/images/registration/background.jpg"
             alt=""
-            class="pointer-events-none absolute inset-0 size-full object-cover object-[30%_center] lg:object-center"
+            class="pointer-events-none absolute inset-0 size-full object-cover object-[30%_center] lg:object-bottom"
         />
         <div
             class="pointer-events-none absolute inset-0 bg-linear-to-r from-[rgba(1,44,57,0.03)] via-[rgba(0,39,51,0.04)] via-42% to-[rgba(0,37,48,0.5)]"
+        />
+        <div
+            class="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-linear-to-t from-black/90 via-black/55 via-35% to-transparent"
         />
 
         <div class="relative mx-auto max-w-[1600px]">
