@@ -11,5 +11,9 @@
 }
 
 @theme {
+    --breakpoint-wide: 87.5rem;
     --font-inter: 'Inter', InterVariable, ui-sans-serif, system-ui, sans-serif;
+    --font-barlow: 'Barlow', ui-sans-serif, system-ui, sans-serif;
+    --font-barlow-semi-condensed:
+        'Barlow Semi Condensed', 'Barlow', ui-sans-serif, system-ui, sans-serif;
 }
